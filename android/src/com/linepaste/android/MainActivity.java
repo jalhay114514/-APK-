@@ -331,6 +331,7 @@ public class MainActivity extends Activity {
                 + "• 安卓系统不允许普通应用监听别的应用里的 Ctrl+V，所以键盘方式改成「专用输入法」：把每一条直接写进当前输入框。\n"
                 + "• v1.2 修复：悬浮窗「复制下一条」只写剪贴板，不再弹出任何界面（安卓只限制「读」剪贴板，后台「写」是允许的）。\n"
                 + "• v1.3 新增：自动发送时检测「能否发言」——点输入框后若键盘没出现（非发言环节）就原地等待并定时重试，直到轮到自己发言或自由发言才继续发送当前条；开始前若键盘已开着会先按「返回」收起。\n"
+                + "• v1.4 新增：自动分句——单条超过 50 个汉字时，按「。？！；」（含引号/括号/反引号里面的）分成多条，每条不超过 50 汉字；如果整句都没有这些标点（或某一小句仍超 50 汉字），才改按「，」和「—」分；实在没有标点就在第 50 个汉字处切开。源文本不会被修改，只是发送队列自动拆成多条。\n"
                 + "• 自动发送依赖无障碍服务的手势点击；不同游戏对「粘贴」的响应不同：会先尝试对聚焦输入框执行系统粘贴动作，不行再长按输入框找「粘贴」菜单。若游戏既不吃系统粘贴也没有「粘贴」菜单，自动发送会停下并提示。\n"
                 + "• 「能否发言」是靠检测键盘/可编辑输入框是否出现来判断的（经验判断），若游戏用其他方式提示发言状态，可能仍需要手动停止。60 秒结束的瞬间如果正在发送某一条，那一条仍可能没发出去。\n"
                 + "• 仍需在《星布谷地》安卓端实测；自动发送的坐标、等待时间可能要在真机上多调几次。");
@@ -388,14 +389,15 @@ public class MainActivity extends Activity {
 
     private void doSave() {
         String text = source.getText().toString();
-        int n = QueueStore.split(text).length;
-        if (n == 0) {
+        String[] raw = QueueStore.split(text);
+        if (raw.length == 0) {
             toast("请先输入至少一条非空文本");
             return;
         }
+        int n = AutoSplitter.expand(raw).length;
         QueueStore.saveSource(this, text);
         refresh();
-        toast("已保存 " + n + " 条，进度重置为第 1 条");
+        toast("已保存 " + n + " 条（超 50 汉字的长句已自动分句），进度重置为第 1 条");
     }
 
     private void doReset() {
@@ -650,8 +652,8 @@ public class MainActivity extends Activity {
     private void refresh() {
         refreshFloatStatus();
         refreshAutoStatus();
-        int typed = loading ? 0 : QueueStore.split(source.getText().toString()).length;
-        countView.setText("共 " + typed + " 条有效文本（未保存的修改不会生效）");
+        int typed = loading ? 0 : AutoSplitter.expand(QueueStore.split(source.getText().toString())).length;
+        countView.setText("共 " + typed + " 条（超过 50 汉字的长句已按「。？！；」自动分句；没有句末标点时改按「，—」）");
 
         String[] lines = QueueStore.lines(this);
         int idx = QueueStore.index(this);

@@ -36,8 +36,9 @@ final class QueueStore {
         return prefs(c).getString(KEY_SOURCE, "");
     }
 
+    /** Saved source lines, with lines over 50 Han auto-split (see {@link AutoSplitter}). */
     static String[] lines(Context c) {
-        return split(getSource(c));
+        return AutoSplitter.expand(split(getSource(c)));
     }
 
     static int count(Context c) {
